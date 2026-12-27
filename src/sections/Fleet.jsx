@@ -1,81 +1,96 @@
-import { Snowflake, Users, Luggage, Sofa, MapPinned, Landmark } from 'lucide-react'
-import Container from '../components/Container'
-import SectionHeading from '../components/SectionHeading'
-import exteriorPhoto from '../assets/22-seater-tempo-traveller.webp'
-import closeupPhoto from '../assets/Traveller.jpg'
-import interiorPhoto from '../assets/traveller2.jpeg'
-import Reveal from './Reveal'
-
-const highlights = [
-  { icon: Sofa, label: 'Spacious seating' },
-  { icon: Snowflake, label: 'Air conditioning' },
-  { icon: Users, label: 'Comfortable seats for 22' },
-  { icon: Luggage, label: 'Suitable for families & groups' },
-  { icon: MapPinned, label: 'Built for long-distance journeys' },
-  { icon: Landmark, label: 'Ideal for pilgrimage & tour groups' },
-]
-
-export default function Fleet() {
+import {
+  ArrowUpRight,
+  ArrowLeft,
+  ArrowRight,
+  Expand,
+  X,
+  Users,
+  Snowflake,
+  Luggage,
+} from "lucide-react";
+import { Photo } from "../components/Photo";
+const shots = [
+  ["van", "Force Traveller exterior"],
+  ["cabin", "Passenger seating and centre aisle"],
+  ["road", "Force Traveller on a mountain road"],
+];
+export function Gallery({ show }) {
   return (
-    <section id="fleet" className="bg-white py-24 lg:py-32">
-      <Container>
-        <Reveal>
-          <SectionHeading
-            eyebrow="Our Fleet"
-            title="Travel Together. Travel Comfortably."
-            description="A single, well-maintained 22-Seater AC Force Traveller — chosen for comfort on every kind of journey."
-            align="center"
-            className="mb-16"
-          />
-        </Reveal>
-
-        <div className="grid gap-5 lg:grid-cols-3">
-          <Reveal className="lg:col-span-2">
-            <img
-              src={exteriorPhoto}
-              alt="22-seater Force Traveller exterior"
-              className="aspect-[16/10] w-full rounded-2xl object-cover shadow-card"
-            />
-          </Reveal>
-          <div className="flex flex-col gap-5">
-            <Reveal delay={1} className="flex-1">
-              <img
-                src={closeupPhoto}
-                alt="Force Traveller exterior close-up"
-                className="aspect-[16/10] h-full w-full rounded-2xl object-cover shadow-card lg:aspect-auto"
-              />
-            </Reveal>
-            <Reveal delay={2} className="flex-1">
-              <img
-                src={interiorPhoto}
-                alt="Comfortable seating inside the Force Traveller"
-                className="aspect-[16/10] h-full w-full rounded-2xl object-cover shadow-card lg:aspect-auto"
-              />
-            </Reveal>
-          </div>
+    <section className="fleet" id="fleet">
+      <div className="wrap split">
+        <div className="shots">
+          {shots.slice(0, 2).map(([id, alt], i) => (
+            <button key={id} onClick={() => show(i)}>
+              <Photo id={id} alt={alt} large />
+              <span>
+                <Expand />
+                {i ? "Interior" : "Exterior"}
+              </span>
+            </button>
+          ))}
         </div>
-
-        <Reveal delay={3} className="mt-14 rounded-3xl bg-primary-600 px-8 py-10 sm:px-12">
-          <div className="flex flex-col gap-8 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <p className="font-mono text-[11px] uppercase tracking-[0.2em] text-accent-400">
-                The Vehicle
-              </p>
-              <p className="mt-2 font-display text-2xl font-semibold text-white sm:text-3xl">
-                22-Seater AC Force Traveller
-              </p>
-            </div>
-            <div className="grid grid-cols-2 gap-x-8 gap-y-5 sm:grid-cols-3">
-              {highlights.map(({ icon: Icon, label }) => (
-                <div key={label} className="flex items-center gap-2.5">
-                  <Icon className="h-4 w-4 flex-none text-accent-400" strokeWidth={1.75} />
-                  <span className="text-[13.5px] font-medium text-white/85">{label}</span>
-                </div>
-              ))}
-            </div>
-          </div>
-        </Reveal>
-      </Container>
+        <div>
+          <small className="kicker">Your vehicle</small>
+          <h2>
+            Meet your <em>Traveller.</em>
+          </h2>
+          <p>
+            From the first pickup to the last stop, everyone rides together in
+            one private Force Traveller.
+          </p>
+          <ul className="specs">
+            <li>
+              <Users />
+              Seating for up to 22 passengers
+            </li>
+            <li>
+              <Snowflake />
+              Air-conditioned cabin
+            </li>
+            <li>
+              <Luggage />
+              Luggage space checked on request
+            </li>
+          </ul>
+          <a className="btn dark" href="#inquiry">
+            Enquire about the vehicle <ArrowUpRight />
+          </a>
+        </div>
+      </div>
     </section>
-  )
+  );
+}
+export function VehicleViewer({ viewer, active, set }) {
+  function next(n) {
+    set((i) => (i + n + shots.length) % shots.length);
+  }
+  return (
+    <dialog
+      ref={viewer}
+      aria-label="Vehicle photos"
+      onKeyDown={(e) => {
+        if (e.key === "ArrowRight") next(1);
+        if (e.key === "ArrowLeft") next(-1);
+      }}
+    >
+      <div className="viewerHead">
+        <span>
+          Shreeji Travels &nbsp; / &nbsp; {active + 1} of {shots.length}
+        </span>
+        <button onClick={() => viewer.current.close()}>
+          Close <X />
+        </button>
+      </div>
+      <Photo key={active} id={shots[active][0]} alt={shots[active][1]} large />
+      <div className="viewerFoot">
+        <button aria-label="Previous photo" onClick={() => next(-1)}>
+          <ArrowLeft />
+        </button>
+        <span aria-live="polite">{shots[active][1]}</span>
+        <button aria-label="Next photo" onClick={() => next(1)}>
+          <ArrowRight />
+        </button>
+      </div>
+    </dialog>
+  );
 }

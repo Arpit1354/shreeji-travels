@@ -1,200 +1,233 @@
-import { useState } from 'react'
-import { Phone, MessageCircle, Send, CheckCircle2 } from 'lucide-react'
-import Container from '../components/Container'
-import SectionHeading from '../components/SectionHeading'
-import Button from '../components/Button'
-import Reveal from './Reveal'
-import { business } from '../data/business'
-
-const tripTypes = [
-  'Personal Trip',
-  'Family Trip',
-  'Temple / Pilgrimage',
-  'Four Dham Yatra',
-  'Mountain Trip',
-  'Business Trip',
-  'Airport Transfer',
-  'Wedding / Event',
-  'Other',
-]
-
-const fieldClasses =
-  'w-full rounded-xl border border-line bg-white px-4 py-3 text-[14.5px] text-ink placeholder:text-ink-faint transition-colors duration-200 focus:border-primary-600 focus:outline-none'
-
-export default function Inquiry() {
-  const [submitted, setSubmitted] = useState(false)
-
-  // V1: no backend. This composes a WhatsApp message from the form fields
-  // so inquiries still reach the business instantly. Swap for a real API
-  // call once a backend is introduced.
-  const handleSubmit = (e) => {
-    e.preventDefault()
-    const data = new FormData(e.target)
-    const lines = [
-      `New inquiry from the website:`,
-      `Name: ${data.get('name') || '-'}`,
-      `Phone: ${data.get('phone') || '-'}`,
-      `Travel Date: ${data.get('date') || '-'}`,
-      `Pickup: ${data.get('pickup') || '-'}`,
-      `Destination: ${data.get('destination') || '-'}`,
-      `Passengers: ${data.get('passengers') || '-'}`,
-      `Trip Type: ${data.get('tripType') || '-'}`,
-      `Message: ${data.get('message') || '-'}`,
-    ]
-    const url = `https://wa.me/${business.whatsappNumber}?text=${encodeURIComponent(lines.join('\n'))}`
-    setSubmitted(true)
-    window.open(url, '_blank', 'noopener,noreferrer')
+import { useState, useRef } from "react";
+import {
+  ArrowRight,
+  MapPin,
+  Navigation,
+  CalendarDays,
+  Users,
+} from "lucide-react";
+import { chat, routes } from "../data/site";
+function today() {
+  const d = new Date();
+  return new Date(d.getTime() - d.getTimezoneOffset() * 60000)
+    .toISOString()
+    .slice(0, 10);
+}
+export default function Inquiry({ city, destination, select, track }) {
+  const [open, expand] = useState(false),
+    [type, setType] = useState("One-way"),
+    [date, setDate] = useState("");
+  const started = useRef(false);
+  function submit(e) {
+    e.preventDefault();
+    const f = e.currentTarget;
+    f.elements.Departure.min = today();
+    for (const field of f.querySelectorAll("input")) {
+      field.setCustomValidity(
+        field.required && !field.value.trim()
+          ? "Please enter " + field.name.toLowerCase()
+          : "",
+      );
+    }
+    for (const field of f.querySelectorAll('[type="date"]')) {
+      const parsed = new Date(field.value + "T00:00:00Z");
+      if (
+        !Number.isFinite(parsed.getTime()) ||
+        parsed.toISOString().slice(0, 10) !== field.value
+      ) {
+        field.setCustomValidity("Enter a valid date in YYYY-MM-DD format.");
+      } else if (field.value < field.min) {
+        field.setCustomValidity(
+          field.name === "Return"
+            ? "Return must be on or after departure."
+            : "Choose today or a future date.",
+        );
+      }
+    }
+    if (!f.reportValidity()) return;
+    if (!open) {
+      expand(true);
+      requestAnimationFrame(() => f.elements.Name.focus());
+      return;
+    }
+    const lines = ["Hello Shreeji Travels, please quote for this trip."];
+    for (const [k, v] of new FormData(f))
+      if (v.trim()) lines.push(k + ": " + v.trim());
+    track("contact_form_submit");
+    track("quote_completed");
+    track("whatsapp_click");
+    window.location.assign(chat + encodeURIComponent(lines.join("\n")));
   }
-
   return (
-    <section id="inquiry" className="bg-mist py-24 lg:py-32">
-      <Container className="grid gap-14 lg:grid-cols-[0.85fr_1fr] lg:gap-16">
-        <Reveal className="lg:sticky lg:top-28 lg:self-start">
-          <SectionHeading
-            eyebrow="Plan Your Trip"
-            title="Ready to Plan Your Journey?"
-            description="Tell us where you're going, when you're travelling and how many people are joining. We'll help you plan the trip."
+    <form
+      noValidate
+      id="inquiry"
+      className="wrap"
+      onFocus={() => {
+        if (!started.current) {
+          started.current = true;
+          track("quote_started");
+        }
+      }}
+      onInput={(e) => e.target.setCustomValidity("")}
+      onSubmit={submit}
+    >
+      <div className="tripTop">
+        <div className="tripTypes" role="group" aria-label="Trip type">
+          {["One-way", "Round trip", "Multi-day tour"].map((t) => (
+            <label key={t}>
+              <input
+                type="radio"
+                name="Trip"
+                value={t}
+                checked={type === t}
+                onChange={() => setType(t)}
+              />
+              <span>{t}</span>
+            </label>
+          ))}
+        </div>
+        <span className="progress">
+          Trip enquiry &nbsp; / &nbsp; Step {open ? "2" : "1"} of 2
+        </span>
+      </div>
+      <div
+        className={
+          "fields" +
+          (type === "One-way" ? "" : " returning") +
+          (open ? " expanded" : "")
+        }
+      >
+        <label>
+          <MapPin />
+          Pickup
+          <input
+            required
+            name="Pickup"
+            list="cities"
+            defaultValue={city}
+            placeholder="Where from?"
+            maxLength="90"
           />
+        </label>
+        <datalist id="cities">
+          {["Chandigarh", "Tricity", "Baddi"].map((c) => (
+            <option key={c}>{c}</option>
+          ))}
+        </datalist>
+        <label>
+          <Navigation />
+          Destination
+          <input
+            required
+            name="Destination"
+            list="places"
+            value={destination}
+            onChange={(e) => select(e.target.value)}
+            placeholder="Where to?"
+            maxLength="90"
+          />
+        </label>
+        <datalist id="places">
+          {routes
+            .flatMap(([, place, , more]) => [place, ...more])
+            .map((place) => (
+              <option key={place} value={place} />
+            ))}
+        </datalist>
+        <label>
+          <CalendarDays />
+          Departure
+          <input
+            type="date"
+            placeholder="YYYY-MM-DD"
+            required
+            name="Departure"
+            ref={(field) => {
+              if (field) field.min = today();
+            }}
+            value={date}
+            onChange={(e) => {
+              setDate(e.target.value);
+              e.target.form.elements.Return?.setCustomValidity("");
+            }}
+          />
+        </label>
+        {type !== "One-way" && (
+          <label>
+            <CalendarDays />
+            Return date
+            <input
+              name="Return"
+              type="date"
+              placeholder="YYYY-MM-DD"
+              required
+              min={date || today()}
+            />
+          </label>
+        )}
+        <label>
+          <Users />
+          Passengers
+          <select name="Passengers" required defaultValue="">
+            <option value="" disabled>
+              1 to 22
+            </option>
+            {Array.from({ length: 22 }, (_, i) => (
+              <option key={i}>{i + 1}</option>
+            ))}
+          </select>
+        </label>
+        {!open && (
+          <button className="btn dark">
+            Continue <ArrowRight />
+          </button>
+        )}
+      </div>
+      {open && (
+        <div className="more">
+          <h3 className="wide">Your contact details</h3>
 
-          <div className="mt-8 flex flex-col gap-3 sm:flex-row lg:flex-col">
-            <Button
-              href={`tel:+91${business.phones[0]}`}
-              variant="dark"
-              icon={Phone}
-              iconPosition="left"
-              className="w-full sm:w-auto lg:w-full"
-            >
-              Call Now
-            </Button>
-            <Button
-              href={`https://wa.me/${business.whatsappNumber}`}
-              variant="secondary"
-              icon={MessageCircle}
-              iconPosition="left"
-              className="w-full sm:w-auto lg:w-full"
-            >
-              WhatsApp Us
-            </Button>
-          </div>
-        </Reveal>
-
-        <Reveal delay={2}>
-          <form
-            onSubmit={handleSubmit}
-            className="rounded-3xl border border-line bg-white p-7 shadow-card sm:p-9"
-          >
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div className="sm:col-span-2">
-                <label htmlFor="name" className="mb-1.5 block text-[13.5px] font-medium text-ink">
-                  Full Name
-                </label>
-                <input id="name" name="name" type="text" required placeholder="Your name" className={fieldClasses} />
-              </div>
-
-              <div>
-                <label htmlFor="phone" className="mb-1.5 block text-[13.5px] font-medium text-ink">
-                  Phone Number
-                </label>
-                <input
-                  id="phone"
-                  name="phone"
-                  type="tel"
-                  required
-                  placeholder="10-digit mobile number"
-                  className={fieldClasses}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="date" className="mb-1.5 block text-[13.5px] font-medium text-ink">
-                  Travel Date
-                </label>
-                <input id="date" name="date" type="date" className={fieldClasses} />
-              </div>
-
-              <div>
-                <label htmlFor="pickup" className="mb-1.5 block text-[13.5px] font-medium text-ink">
-                  Pickup Location
-                </label>
-                <input
-                  id="pickup"
-                  name="pickup"
-                  type="text"
-                  placeholder="e.g. Chandigarh, Baddi"
-                  className={fieldClasses}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="destination" className="mb-1.5 block text-[13.5px] font-medium text-ink">
-                  Destination
-                </label>
-                <input
-                  id="destination"
-                  name="destination"
-                  type="text"
-                  placeholder="Where are you headed?"
-                  className={fieldClasses}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="passengers" className="mb-1.5 block text-[13.5px] font-medium text-ink">
-                  Number of Passengers
-                </label>
-                <input
-                  id="passengers"
-                  name="passengers"
-                  type="number"
-                  min="1"
-                  max="22"
-                  placeholder="Up to 22"
-                  className={fieldClasses}
-                />
-              </div>
-
-              <div>
-                <label htmlFor="tripType" className="mb-1.5 block text-[13.5px] font-medium text-ink">
-                  Trip Type
-                </label>
-                <select id="tripType" name="tripType" defaultValue="" className={fieldClasses}>
-                  <option value="" disabled>
-                    Select trip type
-                  </option>
-                  {tripTypes.map((type) => (
-                    <option key={type} value={type}>
-                      {type}
-                    </option>
-                  ))}
-                </select>
-              </div>
-
-              <div className="sm:col-span-2">
-                <label htmlFor="message" className="mb-1.5 block text-[13.5px] font-medium text-ink">
-                  Message / Requirements
-                </label>
-                <textarea
-                  id="message"
-                  name="message"
-                  rows={4}
-                  placeholder="Tell us anything else that would help us plan your trip"
-                  className={`${fieldClasses} resize-none`}
-                />
-              </div>
-            </div>
-
-            <Button as="button" type="submit" icon={Send} className="mt-7 w-full sm:w-auto">
-              Send Inquiry
-            </Button>
-
-            {submitted && (
-              <p className="mt-4 flex items-center gap-2 text-[13.5px] font-medium text-primary-600">
-                <CheckCircle2 className="h-4 w-4" /> Opening WhatsApp with your inquiry details&hellip;
-              </p>
-            )}
-          </form>
-        </Reveal>
-      </Container>
-    </section>
-  )
+          <label>
+            Your name
+            <input
+              autoComplete="name"
+              name="Name"
+              pattern=".*[\p{L}].*"
+              title="Include your name"
+              required
+              maxLength="70"
+            />
+          </label>
+          <label>
+            Phone number
+            <input
+              type="tel"
+              autoComplete="tel"
+              name="Phone"
+              required
+              pattern="[+]?[0-9]{7,15}"
+              placeholder="+919876543210"
+              title="Enter 7 to 15 digits without spaces, optionally starting with +"
+            />
+          </label>
+          <label className="wide">
+            Additional requests (optional)
+            <textarea
+              name="Requirements"
+              maxLength="500"
+              placeholder="Stops, bags, pickup time…"
+            />
+          </label>
+          <p className="wide">
+            Review and send in WhatsApp. Your trip is only confirmed after
+            agreement with Shreeji Travels. <a href="/privacy/">Privacy</a>
+          </p>
+          <button className="btn dark wide">
+            Request quote on WhatsApp <ArrowRight />
+          </button>
+        </div>
+      )}
+    </form>
+  );
 }
