@@ -9,9 +9,15 @@ const env = {
   ...loadEnv("production", process.cwd(), "SITE_"),
   ...process.env,
 };
-const base = env.SITE_URL ? new URL(env.SITE_URL).origin : "";
-const live = base.startsWith("https://") && env.SITE_INDEX === "true";
-if (env.SITE_INDEX === "true" && !live) throw Error("Set HTTPS SITE_URL");
+// Workers Builds provides these during the build, before the HTML is deployed.
+const workers = env.WORKERS_CI === "1";
+const production = workers && env.WORKERS_CI_BRANCH === "main";
+const origin = env.SITE_URL || "https://shreejitravelss.in";
+const base = new URL(origin).origin;
+const live = workers
+  ? production && env.SITE_INDEX !== "false"
+  : env.SITE_INDEX === "true";
+if (!base.startsWith("https://")) throw Error("Set HTTPS SITE_URL");
 const server = await createServer({
   server: { middlewareMode: true, hmr: false },
   appType: "custom",
@@ -24,7 +30,10 @@ try {
   const { default: App } = await server.ssrLoadModule("/src/App.jsx");
   for (const path of paths) {
     const [label, name, description] = pages[path],
-      title = name + " | " + business.name,
+      title =
+        path === "/tempo-traveller-rental-baddi"
+          ? business.name + " in Baddi | 22-Seater AC Tempo Traveller Rental"
+          : name + " | " + business.name,
       missing = path === "/404";
     const link = absolute(path);
     const org = {
@@ -41,6 +50,7 @@ try {
       org,
       {
         "@type": "WebSite",
+        alternateName: new URL(base).hostname,
         name: business.name,
         url: base + "/",
         publisher: { "@id": org["@id"] },

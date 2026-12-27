@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import process from "node:process";
 import { readFileSync, existsSync } from "node:fs";
 import { paths, url } from "./src/data/site.js";
 
@@ -7,6 +8,14 @@ const sitemap = read("sitemap.xml");
 const robots = read("robots.txt");
 const live = robots.includes("Sitemap:");
 const origin = live ? new URL(robots.split("Sitemap:")[1].trim()).origin : "";
+if (process.env.WORKERS_CI === "1") {
+  const expected =
+    process.env.WORKERS_CI_BRANCH === "main" &&
+    process.env.SITE_INDEX !== "false";
+  assert.equal(live, expected, "Incorrect Cloudflare branch indexing mode");
+  if (live && !process.env.SITE_URL)
+    assert.equal(origin, "https://shreejitravelss.in");
+}
 const titles = new Set();
 const descriptions = new Set();
 for (const path of paths) {
@@ -17,6 +26,8 @@ for (const path of paths) {
   descriptions.add(html.match(/name="description" content="(.+?)"/)[1]);
   assert.ok(html.includes('property="og:image"'));
   assert.equal(html.includes('content="noindex,follow"'), !live || missing);
+  assert.equal(html.includes('content="index,follow"'), live && !missing);
+  if (missing) assert.ok(!html.includes('rel="canonical"'));
   for (const [, asset] of html.matchAll(/\/media\/([\w.-]+)/g)) {
     assert.ok(existsSync("dist/media/" + asset), asset);
   }

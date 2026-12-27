@@ -274,8 +274,13 @@ export function Guide({ city }) {
             should meet outside.
           </p>
           <p>
-            Collect a headcount for the return leg too. If family members will
-            join en route, include their meeting points in your Baddi enquiry.
+            For family trips, include a nearby landmark and any stops along the
+            way. If your group is returning to Baddi, select Round trip and
+            share your return date.
+          </p>
+          <p>
+            Call <a href={"tel:" + tel}>Shreeji Travels on +91 {b.phones[0]}</a>{" "}
+            to check pickup arrangements and availability in Baddi.
           </p>
         </>
       ) : (

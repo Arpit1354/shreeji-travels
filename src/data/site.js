@@ -40,7 +40,7 @@ export const pages = {
   "/tempo-traveller-rental-baddi": [
     "Baddi",
     "Tempo Traveller rental in Baddi",
-    "Organise a team outing, pilgrimage or family journey from Baddi. Check pickup access, dates and your return plan.",
+    "Shreeji Travels offers 22-seater AC Force Traveller hire from Baddi, Himachal Pradesh. Request a quote for a family trip, pilgrimage or team outing.",
   ],
   "/privacy": [
     "Privacy",
